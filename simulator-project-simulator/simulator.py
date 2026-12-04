@@ -4,7 +4,8 @@ import datetime
 import logging
 import argparse
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
+from argparse import Namespace
 
 import runner.commands as commands
 import util.customLogger as logger
@@ -79,6 +80,42 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 	return build_parser().parse_args(argv)
 
 
+def build_run_config(settings: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
+    """Merge user settings over the built-in default simulation config.
+
+    Args:
+        settings: The ``commands.settings`` dict, possibly holding keys
+            loaded from a config file (``agent_types``, ``behaviours``, ...).
+        defaults: The built-in default configuration used by a quick run.
+
+    Returns:
+        A config where every key present in ``settings`` wins, and any
+        missing key falls back to ``defaults``.
+    """
+    return {**defaults, **settings}
+
+
+def drop_run_when_options_given(args: Namespace) -> None:
+    """Ignore the express ``run`` flag when a config file is supplied.
+
+    ``run`` starts the built-in default simulation, which would discard the
+    loaded config. When ``-c`` is also given, warn and clear the flag so
+    ``main()`` continues to the interactive prompt with the config loaded.
+
+    Args:
+        args: Parsed command-line arguments. ``args.run`` is set to
+            ``False`` in place when ``args.config`` is not ``None``.
+    """
+    if args.run and args.config is not None:
+        print(
+            "Warning: 'run' starts the default simulation and ignores the "
+            "config file. Starting the interactive prompt instead; type "
+            "'run' there to run your config.",
+            file=sys.stderr,
+        )
+        args.run = False
+
+
 # Normal interface
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -91,7 +128,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 		A process exit code.
 	"""
 	args = parse_args(argv)
-	print(args)
 
 	if args.help:
 		commands.usage()
@@ -105,6 +141,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 			print(f'Config file not found: {path}', file=sys.stderr)
 			return 1
 		commands.settings.update(commands.load_config(path))
+
+	drop_run_when_options_given(args)
 
 	# One user-supplied prefix for both the log file and the output files
 	prefix = args.filename or commands.settings.get('filename') or DEFAULT_PREFIX
@@ -128,7 +166,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 	if args.run:
 		commands.settings['N'] = n if n is not None else DEFAULT_RUN_N
 		commands.settings['T'] = t if t is not None else DEFAULT_RUN_T
-		commands.do_run_default()
+		commands.do_run()
 		return 0
 
 	# Initial settings: prompt only for what is still missing

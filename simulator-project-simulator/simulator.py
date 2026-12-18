@@ -95,27 +95,6 @@ def build_run_config(settings: dict[str, Any], defaults: dict[str, Any]) -> dict
     return {**defaults, **settings}
 
 
-def drop_run_when_options_given(args: Namespace) -> None:
-    """Ignore the express ``run`` flag when a config file is supplied.
-
-    ``run`` starts the built-in default simulation, which would discard the
-    loaded config. When ``-c`` is also given, warn and clear the flag so
-    ``main()`` continues to the interactive prompt with the config loaded.
-
-    Args:
-        args: Parsed command-line arguments. ``args.run`` is set to
-            ``False`` in place when ``args.config`` is not ``None``.
-    """
-    if args.run and args.config is not None:
-        print(
-            "Warning: 'run' starts the default simulation and ignores the "
-            "config file. Starting the interactive prompt instead; type "
-            "'run' there to run your config.",
-            file=sys.stderr,
-        )
-        args.run = False
-
-
 # Normal interface
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -141,8 +120,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 			print(f'Config file not found: {path}', file=sys.stderr)
 			return 1
 		commands.settings.update(commands.load_config(path))
-
-	drop_run_when_options_given(args)
 
 	# One user-supplied prefix for both the log file and the output files
 	prefix = args.filename or commands.settings.get('filename') or DEFAULT_PREFIX

@@ -48,19 +48,20 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
     console.log('Websocket connection created on '+WS_URL+'.');
 
     const simuData = JSON.parse(sessionStorage.getItem("simuData") || "{}");
-    console.log('Obtained simuData items: '+simuData);
+    console.log('Obtained simuData items: '+JSON.stringify(simuData));
 
     ws.onopen = async () => {
       setShowLog(true);
       await updateStatus("IN_PROGRESS");
+
+      const name = typeof simuData.name === "string" ? simuData.name.trim() : "";
 
       ws.send(
         JSON.stringify({
           pk: runId,
           action: "run",
           request_id: runId,
-          N: simuData.numberOfAgent,
-          T: simuData.simulationPeriod,
+          ...(name ? { filename: name } : {}), // omit when null/undefined/empty
         })
       );
     };

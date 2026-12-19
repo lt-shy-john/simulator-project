@@ -6,10 +6,6 @@ description: Describe how your agents behave using short rules, without writing 
 import { Step, Steps } from 'fumadocs-ui/components/steps';
 import { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
 
-<Callout title="Draft" type="warn">
-	Will need to review this page later.
-</Callout>
-
 ## The idea
 
 Picture a small village. Every morning, each villager follows a short card of
@@ -199,6 +195,66 @@ changes needed:
 
 The statement style (`+=`) is only valid there. Inside `then` and `else`, always
 write the pure form.
+
+---
+
+## Looking at everyone
+
+Neighbour helpers only see the people next door. Sometimes you need the whole
+population: "what fraction of everyone is ill?" The **`model`** helpers ask that
+question, and they ignore who is connected to whom.
+
+### The three helpers
+
+| Helper | The question | Returns |
+|---|---|---|
+| `model.count(filter, agent_type)` | "How many of everyone…?" | A number |
+| `model.mean(attr, filter, agent_type)` | "What's the average across everyone…?" | A number |
+| `model.sum(attr, filter, agent_type)` | "What's the total across everyone…?" | A number |
+
+**Parameters**
+
+- **`attr`** : *text*. The attribute to average or add up, such as `'age'`.
+- **`filter`** : *text, optional*. Narrows the question to agents that match, written
+  the same way as a neighbour filter: `"state['status'] == 'I'"`.
+- **`agent_type`** : *text, optional*. Only look at one kind of agent, such as
+  `agent_type='child'`. Useful when your model has several agent types.
+
+Leave out both options and every agent counts.
+
+<Callout title="Same answer on every topology" type="info">
+	`model` helpers look at every agent, so a sparse network and an all-to-all
+	topology give the same answer.
+</Callout>
+
+### Examples
+
+The chance of catching an illness grows with the *fraction* of everyone who is ill,
+with no need to type in the population size:
+
+```json
+{
+  "field": "pressure",
+  "expression": "model.count(\"state['status'] == 'I'\") / model.count()"
+}
+```
+
+*"My exposure is the share of the whole population that is infected."*
+
+Asking about one kind of agent:
+
+```json
+{
+  "condition": "model.mean('age', agent_type='person') > 40",
+  "then": [{ "field": "mood", "expression": "'older'" }]
+}
+```
+
+<Callout title="When do the answers change?" type="info">
+	Under `frozen` reading, everyone sees the population as it was at the start of the
+	step. Under `live` reading, you see changes made by agents who already acted this
+	step. See [Read mode](#read-mode).
+</Callout>
 
 ---
 

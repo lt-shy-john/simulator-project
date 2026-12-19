@@ -104,26 +104,20 @@ def test_non_bool_ternary_result_rejected() -> None:
 
 
 class FakeModel:
-	"""Minimal stand-in for the model object passed to S-10 conditions."""
+	"""Stand-in for SimulationModel in stopping-condition tests.
+
+	Args:
+		counts: Maps a filter string to the count it should return.
+	"""
 
 	def __init__(self, counts: dict[str, int]) -> None:
-		"""Store canned ``count`` results.
-
-		Args:
-		    counts: Mapping of count-expression -> number of matching agents.
-		"""
 		self._counts = counts
+		self.calls: list[tuple] = []  # lets tests check what the proxy forwarded
 
-	def count(self, expr: str) -> int:
-		"""Return the canned count for ``expr`` (0 if unknown).
-
-		Args:
-		    expr: The agent-selection expression, e.g. ``"status==I"``.
-
-		Returns:
-		    The number of agents matching ``expr``.
-		"""
-		return self._counts.get(expr, 0)
+	def count(self, filter_expr: str | None = None, agent_type: str | None = None) -> int:
+		"""Return the preset count for filter_expr; record the call."""
+		self.calls.append((filter_expr, agent_type))
+		return self._counts[filter_expr]
 
 
 def test_ternary_with_model_count_true_branch() -> None:
@@ -146,6 +140,12 @@ def test_nested_ternary_with_model_count() -> None:
 	expr = 'False if model.count("status==I") == 0 else True if model.count("status==E") == 0 else False'
 	assert evaluate_condition(expr, model) is True
 
+
+def test_model_count_forwards_agent_type_in_stopping_conditions() -> None:
+	"""agent_type reaches the model, and positional calls still work."""
+	model = FakeModel({None: 2})
+	assert evaluate_condition("model.count(agent_type='child') == 2", model) is True
+	assert model.calls == [(None, 'child')]
 
 # ----------------------------------
 # Test conditional with neighbours

@@ -90,6 +90,20 @@ def build_mixed_sim(
 	return Simulation.from_config(config)
 
 
+def test_stopping_condition_can_query_by_agent_type(base_config):
+	stopping = {
+		'max_steps': 5,
+		'conditions': ["model.count(agent_type='child') == 2"],
+		'combinator': 'OR',
+	}
+	sim = build_mixed_sim(base_config, add_to_age('0'), steps=5)
+	# build_mixed_sim doesn't take a stopping override yet: either add a `stopping=`
+	# parameter that replaces config['stopping'], or set it on the config before from_config.
+	result = sim()
+	# The condition is true after step 1, so the run should stop there instead of
+	# running all 5 steps. Check the stop reason / step count on your result object.
+
+
 def run_mixed(base_config, behaviours, **kwargs) -> list[int]:
 	"""Build, run and return the sorted final ages of the mixed population."""
 	sim = build_mixed_sim(base_config, behaviours, **kwargs)

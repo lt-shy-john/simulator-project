@@ -69,12 +69,16 @@ class Model(Protocol):
     fresh np.random.default_rng() — otherwise two runs from the same
     seed will not produce identical results."""
 
-	def count(self, filter_expr: str | None = None) -> int:
-		"""Count agents matching filter_expr, or all agents if None."""
+	def count(self, filter_expr: str | None = None, agent_type: str | None = None) -> int:
+		"""Number of agents matching filter_expr and/or agent_type (all if both None)."""
 		...
 
-	def mean(self, attr: str, filter_expr: str | None = None) -> float:
-		"""Compute the mean of attr across agents, optionally filtered."""
+	def mean(self, attr: str, filter_expr: str | None = None, agent_type: str | None = None) -> float:
+		"""Mean of attr over the selected agents; 0.0 if none match."""
+		...
+
+	def sum(self, attr: str, filter_expr: str | None = None, agent_type: str | None = None) -> float:
+		"""Sum of attr over the selected agents; 0 if none match."""
 		...
 
 	def log_event(self, name: str, agent_id: str, data: dict[str, Any] | None = None) -> None:

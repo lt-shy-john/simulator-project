@@ -2,24 +2,24 @@ from simpleeval import EvalWithCompoundTypes, InvalidExpression
 
 
 class _ConditionModelProxy:
-	"""Restricted view of SimulationModel exposed to S-10 condition
-	expressions. Only count/mean/sum are public. Passing the real
-	SimulationModel here would let a condition string reach
-	model.log_event(...), model.agents, model.remove(...), etc. — this
-	proxy exists purely to cap the reachable surface to the three
-	aggregates the S-10 ticket names as safe."""
+	"""Restricted view of SimulationModel exposed to stopping-condition
+	expressions. Only count/mean/sum are public, so a condition string cannot
+	reach model.log_event(...), model.agents, model.remove(...), etc."""
 
 	def __init__(self, model):
 		self._model = model
 
-	def count(self, filter_expr: str | None = None) -> int:
-		return self._model.count(filter_expr)
+	def count(self, filter_expr: str | None = None, agent_type: str | None = None) -> int:
+		"""Count agents, optionally filtered by expression and/or agent type."""
+		return self._model.count(filter_expr, agent_type)
 
-	def mean(self, attr: str, filter_expr: str | None = None) -> float:
-		return self._model.mean(attr, filter_expr)
+	def mean(self, attr: str, filter_expr: str | None = None, agent_type: str | None = None) -> float:
+		"""Mean of attr over the selected agents; 0.0 if none match."""
+		return self._model.mean(attr, filter_expr, agent_type)
 
-	def sum(self, attr: str, filter_expr: str | None = None) -> float:
-		return self._model.sum(attr, filter_expr)
+	def sum(self, attr: str, filter_expr: str | None = None, agent_type: str | None = None) -> float:
+		"""Sum of attr over the selected agents; 0 if none match."""
+		return self._model.sum(attr, filter_expr, agent_type)
 
 
 def evaluate_condition(expr: str, model) -> bool:

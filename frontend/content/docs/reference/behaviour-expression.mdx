@@ -3,10 +3,6 @@ title: Behaviour Expressions
 description: Reference for the functions, names, syntax and settings available in behaviour expressions.
 ---
 
-<Callout title="Draft" type="warn">
-	Will need to review this page later.
-</Callout>
-
 Expressions are evaluated in a sandbox that provides a closed set of names and
 functions. Names and functions not listed on this page are unavailable.
 
@@ -48,10 +44,114 @@ A `condition`, and the `filter_expr` argument of a neighbour helper, must evalua
 | `state` | A dictionary of the current agent's attributes, read as `state['name']`. | Rule steps and conditions |
 | `neighbours` (or `neighbors`) | A list containing one dictionary of attributes for each neighbour. | Rule steps and conditions |
 | `n['neighbours']` | The neighbours of neighbour `n` (one hop beyond). Constructed only when read. | Inside a comprehension |
-| `model` | The model, providing `model.count`, `model.mean` and `model.sum`. | Stopping conditions only |
+| `model` | The model, providing `model.count`, `model.mean` and `model.sum`. |             |
 
 When the schedule's `read_mode` is `"frozen"`, `neighbours` reflects the state of each
 neighbour at the start of the step.
+
+---
+
+## Population helpers
+
+The `model` object evaluates a query over **every agent** in the simulation,
+independent of topology. It is available in rule steps, conditions, comprehensions and stopping conditions. Unlike a neighbour helper, `model`
+never depends on the current agent or on a comprehension's loop variable.
+
+<Callout title="Restrictions" type="info">
+`model` is read-only and exposes only `count`, `mean` and `sum`. Nothing else on the
+simulation model is reachable from an expression. The `filter_expr` argument cannot
+call `model`, a neighbour helper or a random helper.
+</Callout>
+
+### `model.count`
+
+```
+model.count(filter_expr=None, agent_type=None)
+```
+
+Returns the number of agents that satisfy the filter.
+
+**Parameters**
+
+- **`filter_expr`** : *text, optional*. A boolean expression evaluated against each
+  agent's own state, in the same form as for `neighbor_count`
+  (`"state['status'] == 'I'"`). If omitted, no filter is applied.
+- **`agent_type`** : *text, optional*. Restricts the query to agents of this type. If
+  omitted, all types are included.
+
+**Returns** : *integer*. The result is `0` when no agent matches.
+
+**Raises** : `ValueError` if `agent_type` is not a configured type, or if the filter
+refers to an undefined name, uses a disallowed operation, or does not evaluate to
+`True` or `False`.
+
+```
+model.count("state['status'] == 'I'") / model.count()
+```
+
+### `model.mean`
+
+```
+model.mean(attr, filter_expr=None, agent_type=None)
+```
+
+Returns the mean of an attribute over the agents that satisfy the filter.
+
+**Parameters**
+
+- **`attr`** : *text*. The name of the attribute, for example `'age'`.
+- **`filter_expr`** : *text, optional*. As for `model.count`.
+- **`agent_type`** : *text, optional*. As for `model.count`.
+
+**Returns** : *number*. The result is `0.0` when no agent matches.
+
+**Raises** : `ValueError` as for `model.count`, and if `attr` is not defined on every
+selected agent. In a model with several agent types, pass `agent_type` to restrict the
+query to the types that have the attribute.
+
+```
+model.mean('age', agent_type='person')
+```
+
+### `model.sum`
+
+```
+model.sum(attr, filter_expr=None, agent_type=None)
+```
+
+Returns the sum of an attribute over the agents that satisfy the filter.
+
+**Parameters**
+
+- **`attr`** : *text*. The name of the attribute to sum.
+- **`filter_expr`** : *text, optional*. As for `model.count`.
+- **`agent_type`** : *text, optional*. As for `model.count`.
+
+**Returns** : *number*. The result is `0` when no agent matches.
+
+**Raises** : `ValueError` as for `model.mean`.
+
+```
+model.sum('energy', "state['status'] == 'S'")
+```
+
+### Read mode
+
+`model` queries follow the schedule's `read_mode`.
+
+- **`frozen`** : every agent sees the population as it was at the start of the step.
+  Each distinct query is computed once per step, so the result is the same for every
+  agent and does not depend on the order in which agents run.
+- **`live`** : a query sees changes made by agents that acted earlier in the same
+  step, so results can differ between agents. Queries are recomputed on every call,
+  and a filtered query costs O(N) per call, so using one inside a comprehension over
+  neighbours can slow large runs.
+
+An unfiltered `model.count()` is identical in both modes, because births and removals
+are applied at the end of the step.
+
+In stopping conditions, `model` is evaluated at the end of the step, after lifecycle
+events have been applied.
 
 ---
 
@@ -65,6 +165,7 @@ variable of a comprehension.
 <Callout title="Availability" type="info">
 Neighbour helpers are not available in legacy top-level expression strings, in module
 entries or in stopping conditions. The `filter_expr` argument cannot call a helper.
+To query the whole population instead, see [Population helpers](#population-helpers).
 </Callout>
 
 ### `neighbor_count`
@@ -106,9 +207,9 @@ Returns the mean of an attribute over the neighbours that satisfy the filter.
 **Returns** : *number*. The result is `0.0` when no neighbour satisfies the filter,
 including when the agent has no neighbours.
 
-<Callout title="Difference from model.mean()" type="warn">
-In stopping conditions, `model.mean()` raises a `ValueError` when there are no values
-to average. `neighbor_mean` returns `0.0` in that case.
+<Callout title="Same behaviour as model.mean()" type="info">
+`neighbor_mean` and `model.mean()` both return `0.0` when nothing matches, so a rule
+or stopping condition can use either without guarding against an empty selection.
 </Callout>
 
 ```

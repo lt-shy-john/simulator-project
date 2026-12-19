@@ -42,12 +42,15 @@ def do_help():
 
 
 def do_run():
-	"""Run the simulation using the config built by 'setting'."""
+	"""Run the simulation from the configured settings.
 
+	'setting' stores the schema-shaped dict under settings['config']; a file
+	loaded with -c is merged at the top level. Use whichever is present.
+	"""
 	if len(settings) <= 1:
 		logger.warning("No simulation configured yet — run 'setting' first.")
 		return
-	current_run = Simulation.from_config(settings)
+	current_run = Simulation.from_config(settings.get('config', settings))
 	current_run()
 
 

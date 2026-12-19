@@ -139,11 +139,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 	n = commands.settings.get('N')
 	t = commands.settings.get('T')
 
-	# Express run: fill in defaults for anything missing, then exit
+	# Express run: use the loaded config, or fall back to the built-in default simulation
+	# todo: Need to decide if no config and run, should it rather be error
 	if args.run:
-		commands.settings['N'] = n if n is not None else DEFAULT_RUN_N
-		commands.settings['T'] = t if t is not None else DEFAULT_RUN_T
-		commands.do_run()
+		if args.config is None:
+			commands.settings['N'] = n if n is not None else DEFAULT_RUN_N
+			commands.settings['T'] = t if t is not None else DEFAULT_RUN_T
+			commands.do_run_default()
+		else:
+			commands.do_run()
 		return 0
 
 	# Initial settings: prompt only for what is still missing

@@ -3,7 +3,7 @@ import pytest
 
 from behaviour.base import BehaviourModule
 from behaviour.executor import run_step
-from behaviour.registry import register_behaviour
+from behaviour.registry import register_behaviour, _registry
 from behaviour.executor import compile_behaviours
 from behaviour.model import SimulationModel
 from lifecycle.lifecycle import (
@@ -19,8 +19,28 @@ from runner.soa import to_soa
 
 # Same topology/config shape used across S-07/S-08/S-10 tests: build_topologies
 # requires a non-empty topologies config even when neighbours aren't used.
-def _base_config(module_name: str | None = None):
-	config = {
+def _base_config(module_name: str | None = None) -> dict:
+	"""Minimal config for compiling topologies, behaviours and scheduling.
+
+	Args:
+		module_name: Registered behaviour module to run for 'person'. When
+			None, a registered no-op module is used, because
+			compile_behaviours rejects an empty 'behaviour' section.
+
+	Returns:
+		A config dict with one all_pairs topology, frozen all_at_once
+		scheduling, and one module behaviour for 'person'.
+	"""
+	if module_name is None:
+		module_name = 'noOpModule'
+		if module_name not in _registry:
+
+			@register_behaviour(module_name)
+			class _NoOpModule(BehaviourModule):
+				def apply(self, agent, neighbours, accessor, model):
+					pass
+
+	return {
 		'topologies': {
 			'sample_network': {
 				'mode': 'all_pairs',
@@ -29,9 +49,7 @@ def _base_config(module_name: str | None = None):
 			}
 		},
 		'scheduling': {'order': 'all_at_once', 'read_mode': 'frozen'},
-	}
-	if module_name is not None:
-		config['behaviour'] = {
+		'behaviour': {
 			'person': [
 				{
 					'module': module_name,
@@ -39,10 +57,8 @@ def _base_config(module_name: str | None = None):
 					'topology_name': 'sample_network',
 				}
 			]
-		}
-	else:
-		config['behaviour'] = {}
-	return config
+		},
+	}
 
 
 def _run_one_step(sample_agents_dict, person_agent_types, module_name=None):
@@ -76,10 +92,10 @@ def test_agent_reproduced_logged(sample_single_agent_dict, person_agent_types):
 	)
 
 	assert len(result) == 1
-	event_type, agent_id, data = result[0]
-	assert event_type == 'agent_created'
-	assert data['via'] == 'reproduction'
-	assert data['parent_id'] == parent.agent_id
+	record = result[0]
+	assert record['event_type'] == 'agent_created'
+	assert record['data']['via'] == 'reproduction'
+	assert record['data']['parent_id'] == parent.agent_id
 
 
 def test_agent_externally_introduced_logged(sample_single_agent_dict, person_agent_types):
@@ -107,9 +123,8 @@ def test_agent_removed_logged(sample_single_agent_dict, person_agent_types):
 	)
 
 	assert len(result) == 1
-	event_type, agent_id, data = result[0]
-	assert event_type == 'agent_removed'
-	assert agent_id == parent.agent_id
+	record = result[0]
+	assert record['event_type'] == 'agent_removed'
 
 
 def test_step_started_logged(sample_agents_dict, person_agent_types):

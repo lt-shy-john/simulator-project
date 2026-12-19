@@ -52,7 +52,8 @@ def _evaluate_condition(
 	extra_functions: dict[str, Callable[..., Any]] | None = None,
 	sandbox: SandboxConfig | None = None,
 	neighbours_of: Callable[[str], Iterable[AgentState]] | None = None,
-	rng: Generator | None = None,  # new
+	rng: Generator | None = None,
+	model_view: 'PopulationView | None' = None,
 ) -> bool:
 	"""Evaluate a bare boolean condition against one agent's state.
 
@@ -80,6 +81,8 @@ def _evaluate_condition(
 	        seeded calls ignore it. When None (e.g. S-10 stopping
 	        conditions), the helpers are not defined and using one raises
 	        ValueError.
+	    model_view: Per-step read-only population view, exposed to the
+			expression as ``model`` (None when no population is available).
 
 	Returns:
 	    The boolean result of the condition.
@@ -99,6 +102,8 @@ def _evaluate_condition(
 	)
 
 	context: dict[str, Any] = {'state': dict(agent.state)}
+	if model_view is not None:
+		context['model'] = model_view
 	if neighbours is not None:
 		if report.has_comprehension:
 			check_neighbour_cap(

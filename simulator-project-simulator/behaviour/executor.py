@@ -46,10 +46,12 @@ from runner.state import AgentState
 from topology.topology import TopologyProtocol
 from behaviour.base import BehaviourModule
 from behaviour.accessor import NeighbourAccessor, WriteMode, apply_deferred_writes
+from behaviour.condition import _evaluate_condition
 from behaviour.expressions import run_rule_steps, evaluate_expression
 from behaviour.expression_steps import RuleStep, build_rule_steps
 from behaviour.expression_comprehensions import SandboxConfig, build_views_from_ids
 from behaviour.registry import get_behaviour
+from behaviour.population_view import PopulationView
 from scheduler.scheduler import resolve_step_agents, consume_lifetime_action
 from lifecycle.lifecycle import apply_pending_lifecycle_events
 from stopping.engine import check_stopping, StopResult, StoppingConfig
@@ -195,6 +197,18 @@ def _build_neighbour_cache(
 
 _DEFAULT_STOPPING_CONFIG = StoppingConfig(max_steps=sys.maxsize)
 
+def _matches_filter(filter_expr: str, agent: AgentState) -> bool:
+	"""Evaluate a filter expression against one agent's state.
+
+	Deliberately called without model_view or rng, so a filter can't recurse into
+	model.count(...) or draw random numbers, which would make results depend on
+	evaluation order.
+
+	Raises:
+		ValueError: undefined attribute, unsafe expression, or non-boolean result.
+	"""
+	return _evaluate_condition(filter_expr, agent)
+
 
 def run_step(
 	live_population,
@@ -215,6 +229,11 @@ def run_step(
 	soa = to_soa(list(frozen_population.values()))
 	neighbour_cache = _build_neighbour_cache(topologies, soa)
 	read_source = frozen_population if schedule.read_mode == 'frozen' else live_population
+	model_view = PopulationView(
+		agents=read_source.values(),
+		known_types=frozenset(agent_types),
+		frozen=schedule.read_mode == 'frozen',
+	)
 	deferred_writes: list[tuple[str, str, Any]] = []
 	ordered_agent_ids = resolve_step_agents(schedule, live_population, model.rng)
 
@@ -232,6 +251,7 @@ def run_step(
 					_make_neighbours_for(agent, read_source, neighbour_cache),
 					sandbox=sandbox,
 					rng=model.rng,
+					model_view=model_view,
 				)
 				changed = {k: (before[k], v) for k, v in agent.state.items() if before[k] != v}
 				if changed:
@@ -271,6 +291,7 @@ def run_step(
 					neighbours_state,
 					sandbox=sandbox,
 					rng=model.rng,
+					model_view=model_view,
 				)
 				changed = {k: (before[k], v) for k, v in agent.state.items() if before[k] != v}
 				if changed:

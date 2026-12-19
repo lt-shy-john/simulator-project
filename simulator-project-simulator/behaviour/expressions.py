@@ -69,6 +69,7 @@ from behaviour.expression_comprehensions import (
 	build_views_from_states,
 )
 from behaviour.expression_distributions import build_distribution_functions
+from behaviour.population_view import PopulationView
 from runner.state import AgentState
 
 
@@ -115,7 +116,8 @@ def _safe_eval(
 	extra_functions: dict[str, Callable[..., Any]] | None = None,
 	display: str | None = None,
 	sandbox: SandboxConfig | None = None,
-	rng: Generator | None = None,  # new
+	rng: Generator | None = None,
+	model_view: 'PopulationView | None' = None,
 ) -> Any:
 	"""Evaluate one pure expression with simpleeval and return its value.
 
@@ -134,6 +136,8 @@ def _safe_eval(
 	        available to the expression. Unseeded calls draw from it;
 	        seeded calls ignore it. When None, the helpers are not
 	        defined and using one raises ValueError.
+	    model_view: Per-step read-only population view, exposed to the
+			expression as ``model`` (None when no population is available).
 
 	Raises:
 	    ValueError: on any unsafe, undefined or syntactically invalid
@@ -160,6 +164,8 @@ def _safe_eval(
 		'state': dict(agent.state),
 		**{alias: neighbours_state for alias in NEIGHBORS_NAMES},
 	}
+	if model_view is not None:
+		context['model'] = model_view
 	functions = {**_SAFE_FUNCTIONS, **(extra_functions or {})}
 	if rng is not None:
 		functions.update(build_distribution_functions(rng))
@@ -209,6 +215,7 @@ def evaluate_expression(
 	neighbours_state: list[dict[str, Any]],
 	sandbox: SandboxConfig | None = None,
 	rng: Generator | None = None,
+	model_view=None,
 ) -> None:
 	"""Parse and execute one assignment-style expression against agent.state.
 
@@ -230,6 +237,8 @@ def evaluate_expression(
 	    rng: the simulation's central generator. When given, the
 	        distribution helpers (random, normal, binomial, poisson) are
 	        available to the expression.
+	    model_view: Per-step read-only population view, exposed to the
+			expression as ``model`` (None when no population is available).
 
 	Raises:
 	    ValueError: if expr doesn't match the required
@@ -257,6 +266,7 @@ def evaluate_expression(
 		display=expr,
 		sandbox=sandbox,
 		rng=rng,
+		model_view=model_view,
 	)
 
 	current_value = agent.get(key) if op != '=' else None
@@ -273,6 +283,7 @@ def evaluate_step(
 	neighbours_for: NeighboursFor,
 	sandbox: SandboxConfig | None = None,
 	rng: Generator | None = None,
+	model_view: 'PopulationView | None' = None,
 ) -> None:
 	"""Evaluate one plain step and write the result to agent.state[field].
 
@@ -285,6 +296,8 @@ def evaluate_step(
 	    rng: the simulation's central generator. When given, the
 	        distribution helpers (random, normal, binomial, poisson) are
 	        available to the expression.
+	    model_view: Per-step read-only population view, exposed to the
+			expression as ``model`` (None when no population is available).
 
 	Raises:
 	    ValueError: if the expression fails to evaluate safely.
@@ -304,6 +317,7 @@ def evaluate_step(
 		make_neighbour_helpers(neighbour_agents),
 		sandbox=sandbox,
 		rng=rng,
+		model_view=model_view,
 	)
 	agent.set(step.field, value)
 
@@ -328,6 +342,7 @@ def run_rule_steps(
 	neighbours_for: NeighboursFor,
 	sandbox: SandboxConfig | None = None,
 	rng: Generator | None = None,
+    model_view: PopulationView | None = None,
 ) -> None:
 	"""Run a rule's steps in order against one agent.
 
@@ -346,6 +361,8 @@ def run_rule_steps(
 	    rng: the simulation's central generator, forwarded to every
 	        condition and assignment so the distribution helpers work in
 	        if-conditions and in then/else blocks.
+	    model_view: Per-step read-only population view, exposed to the
+			expression as ``model`` (None when no population is available).
 	"""
 	from behaviour.condition import _evaluate_condition  # lazy, as in S-10
 
@@ -364,10 +381,11 @@ def run_rule_steps(
 					make_neighbour_helpers(neighbour_agents),
 					sandbox=sandbox,
 					neighbours_of=lambda aid, name=step.topology_name: neighbours_for(name, aid),
-					rng=rng,  # new
+					rng=rng,
+					model_view=model_view,
 				)
 			else:
-				taken = _evaluate_condition(step.condition, agent, rng=rng)  # new
+				taken = _evaluate_condition(step.condition, agent, rng=rng, model_view=model_view)
 			stack.append(iter(step.then if taken else step.else_))
 		else:
-			evaluate_step(step, agent, neighbours_for, sandbox=sandbox, rng=rng)  # new
+			evaluate_step(step, agent, neighbours_for, sandbox=sandbox, rng=rng, model_view=model_view)

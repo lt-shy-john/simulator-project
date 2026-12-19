@@ -35,6 +35,7 @@ import time
 import numpy as np
 
 from runner.state import AgentState
+from behaviour.population_view import PopulationView
 
 logger = logging.getLogger('simulator')
 
@@ -203,30 +204,21 @@ class SimulationModel:
 		self.agents = list(live_population.values())
 		self._pending_events = []
 
-	def count(self, filter_expr: str | None = None) -> int:
-		if filter_expr is None:
-			return len(self.agents)
-		from behaviour.condition import _evaluate_condition
+	def _live_view(self) -> PopulationView:
+		"""Throwaway, unmemoised view over the current agents."""
+		return PopulationView(self.agents, known_types=None)
 
-		return sum(1 for a in self.agents if _evaluate_condition(filter_expr, a))
+	def count(self, filter_expr: str | None = None, agent_type: str | None = None) -> int:
+		"""Count agents; see PopulationView.count."""
+		return self._live_view().count(filter_expr, agent_type)
 
-	def mean(self, attr: str, filter_expr: str | None = None) -> float:
-		matching = self.agents
-		if filter_expr is not None:
-			from behaviour.condition import _evaluate_condition
+	def mean(self, attr: str, filter_expr: str | None = None, agent_type: str | None = None) -> float:
+		"""Mean of attr (0.0 if nothing matches); see PopulationView.mean."""
+		return self._live_view().mean(attr, filter_expr, agent_type)
 
-			matching = [a for a in self.agents if _evaluate_condition(filter_expr, a)]
-		if not matching:
-			raise ValueError(f'mean(): no agents match filter_expr {filter_expr!r}')
-		return sum(a.get(attr) for a in matching) / len(matching)
-
-	def sum(self, attr: str, filter_expr: str | None = None) -> float:
-		matching = self.agents
-		if filter_expr is not None:
-			from behaviour.condition import _evaluate_condition
-
-			matching = [a for a in self.agents if _evaluate_condition(filter_expr, a)]
-		return sum(a.get(attr) for a in matching)
+	def sum(self, attr: str, filter_expr: str | None = None, agent_type: str | None = None) -> float:
+		"""Sum of attr; see PopulationView.sum."""
+		return self._live_view().sum(attr, filter_expr, agent_type)
 
 	def log_event(self, event_type: str, agent_id: str | None, data: dict[str, Any] | None = None) -> None:
 		"""Append a structured event record to the in-memory event log,

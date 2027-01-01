@@ -231,6 +231,7 @@ def do_setting():
 	topology_name, topology = _prompt_topology(agent_type_name)
 	behaviour_entries = _prompt_behaviour(agent_type_name, topology_name)
 	scheduler = _prompt_scheduler()
+	stopping_condition = _prompt_stopping_conditions()
 
 	config = {
 		'seed': seed,
@@ -245,7 +246,7 @@ def do_setting():
 		'topologies': {topology_name: topology},
 		'behaviours': {agent_type_name: behaviour_entries},
 		'scheduler': scheduler,
-		'stopping': {'max_steps': settings['T'], 'conditions': [], 'combinator': 'OR'},
+		'stopping': stopping_condition,
 	}
 
 	try:
@@ -418,6 +419,10 @@ def _prompt_scheduler() -> dict:
 	if order == 'priority':
 		scheduler['priority_attribute'] = input('  Priority attribute name: ').strip()
 	return scheduler
+
+
+def _prompt_stopping_conditions() -> dict:
+	return {'max_steps': settings['T'], 'conditions': [], 'combinator': 'OR'}
 
 
 def do_summary():

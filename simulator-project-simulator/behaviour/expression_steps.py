@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import ast
 import logging
+import re
+from string import Formatter
 from typing import Any, Iterable, Iterator, Mapping, Union
 
 from pydantic import (
@@ -57,6 +59,61 @@ class AssignmentStep(BaseModel):
 		return value
 
 
+def parse_template(template: str) -> list[tuple[str, str | None, str, str | None]]:
+	"""Split a print template into its text and ``{expression}`` parts.
+
+	Use ``{{`` and ``}}`` for literal braces.
+
+	Args:
+		template: e.g. "age={state['age']}".
+
+	Returns:
+		(literal_text, expression, format_spec, conversion) tuples, where
+		expression is None for trailing text.
+
+	Raises:
+		ValueError: unbalanced braces, an empty or invalid expression, an
+			unknown conversion, or a width/precision over 3 digits.
+	"""
+	parts = []
+	try:
+		for literal, expression, spec, conversion in Formatter().parse(template):
+			if expression is not None:
+				ast.parse(expression, mode='eval')
+				if conversion not in (None, 'r', 's'):
+					raise ValueError(f'unknown conversion !{conversion}')
+				if re.search(r'\d{4,}', spec):
+					raise ValueError('format width/precision is too large')
+			parts.append((literal, expression, spec or '', conversion))
+	except (SyntaxError, ValueError) as exc:
+		raise ValueError(f'invalid print template {template!r}: {exc}') from exc
+	return parts
+
+
+class PrintStep(BaseModel):
+	"""Log a message, which may contain ``{expression}`` placeholders."""
+
+	model_config = ConfigDict(extra='forbid', populate_by_name=True)
+
+	print_: str = Field(alias='print')
+	topology_name: str | None = None
+
+	@field_validator('print_')
+	@classmethod
+	def _template_parses(cls, value: str) -> str:
+		"""Reject malformed templates at config-build time."""
+		parse_template(value)
+		return value
+
+	@model_serializer(mode='wrap')
+	def _dump_print_key(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+		"""Rename `print_` to `print` in every dump."""
+		data = handler(self)
+		if 'print_' in data:
+			data['print'] = data.pop('print_')
+		return data
+
+
 class ConditionalRule(BaseModel):
 	"""``if condition: then-steps else: else-steps`` (else may nest)."""
 
@@ -76,7 +133,7 @@ class ConditionalRule(BaseModel):
 		return data
 
 
-RuleStep = Union[AssignmentStep, ConditionalRule]
+RuleStep = Union[AssignmentStep, PrintStep, ConditionalRule]
 ConditionalRule.model_rebuild()
 _STEPS_ADAPTER: TypeAdapter[list[RuleStep]] = TypeAdapter(list[RuleStep])
 
@@ -220,6 +277,10 @@ def validate_steps(steps: list[RuleStep], topology_names: list[str]) -> None:
 				f'condition {step.condition!r}',
 				topology_names,
 			)
+		elif isinstance(step, PrintStep):
+			for _, expression, _, _ in parse_template(step.print_):
+				if expression is not None:
+					_check_topology(expression, step.topology_name, f'print {step.print_!r}', topology_names)
 		else:
 			_check_topology(
 				step.expression,

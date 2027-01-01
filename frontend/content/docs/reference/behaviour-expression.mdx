@@ -465,3 +465,20 @@ over neighbours.
 Both error types are subclasses of `ValueError`. The hop warning is logged on the
 `simulator` logger once for each distinct expression. The neighbour cap applies only to
 expressions that contain a comprehension.
+
+## Printing values
+
+Prints user-defined text or current values to log at INFO level. Variables inside `{}` will be printed. 
+Write `{{` and `}}` for literal braces. `!=` can't be used inside `{}`; use `not a == b`. 
+
+<Callout title="Dynamic Printing" type="warn">
+	If the value is changed multiple times during a time step, printing at different times will result in different values. 
+</Callout>
+
+```json
+{ "print": "hello world" }
+{ "print": "age={state['age']}, there are {model.count()} agents" }
+```
+
+Placeholders can use `state`, `neighbours` and `model`. Random helpers are not available, so printing never changes your results. 
+A malformed message is rejected before the run starts. An error while printing stops the simulation.

@@ -124,7 +124,7 @@ def compile_behaviours(
 					f'Known topologies: {sorted(topologies.keys())}'
 				)
 
-			if 'field' in entry or 'condition' in entry:
+			if 'field' in entry or 'condition' in entry or 'print' in entry:
 				compiled_entries.append(CompiledRuleEntry(steps=build_rule_steps([entry], list(topologies))))
 
 			elif 'module' in entry:

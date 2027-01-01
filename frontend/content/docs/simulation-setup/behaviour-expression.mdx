@@ -479,6 +479,29 @@ only warns. With a number, deeper nesting is rejected.
 
 You can leave any of these out to keep the default.
 
+
+## Printing values
+
+Add a `print` step to see what your agents are doing. Put the values you want inside `{}`.
+
+```json
+{ "print": "hello world" }
+{ "print": "age={state['age']}, there are {model.count()} agents" }
+```
+
+To print only sometimes, put it inside a condition:
+
+```json
+{ "condition": "state['age'] > 60", "then": [{ "print": "senior: {state['age']}" }] }
+```
+
+- It runs once for **each agent** that reaches the step, in every time step.
+- Placeholders can use `state`, `neighbours` and `model`. Random helpers are not available, so printing never changes your results.
+- It shows the values at that point, so a step placed after an update sees the new value.
+- Write `{{` and `}}` for literal braces. `!=` can't be used inside `{}`; use `not a == b`.
+- Messages are logged at INFO level.
+- A malformed message is rejected before the run starts. An error while printing stops the simulation.
+
 ---
 
 ## Randomness

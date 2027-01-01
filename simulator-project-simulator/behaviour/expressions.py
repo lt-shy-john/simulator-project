@@ -43,6 +43,7 @@ Not in scope here:
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any, Callable
 from numpy.random import Generator
@@ -55,7 +56,9 @@ from behaviour.expression_steps import (
 	NEIGHBOUR_HELPERS,
 	AssignmentStep,
 	ConditionalRule,
+	PrintStep,
 	RuleStep,
+	parse_template,
 )
 from behaviour.neighbour_helpers import make_neighbour_helpers
 from behaviour.expression_comprehensions import (
@@ -71,6 +74,9 @@ from behaviour.expression_comprehensions import (
 from behaviour.expression_distributions import build_distribution_functions
 from behaviour.population_view import PopulationView
 from runner.state import AgentState
+
+
+logger = logging.getLogger('simulator')
 
 
 # Functions explicitly whitelisted for use inside expressions. simpleeval
@@ -322,6 +328,54 @@ def evaluate_step(
 	agent.set(step.field, value)
 
 
+def run_print_step(
+	step: PrintStep,
+	agent: AgentState,
+	neighbours_for: NeighboursFor,
+	sandbox: SandboxConfig | None = None,
+	model_view: PopulationView | None = None,
+) -> None:
+	"""Render a print step's template for one agent and log it.
+
+	No rng is passed on, so printing can never change the simulation's
+	random stream. Distribution helpers are therefore unavailable here.
+
+	Args:
+		step: the validated PrintStep.
+		agent: the agent whose ``state`` the placeholders read.
+		neighbours_for: resolves topology_name to neighbour snapshots.
+		sandbox: comprehension limits; defaults to ``SandboxConfig()``.
+		model_view: exposed to placeholders as ``model``.
+
+	Raises:
+		ValueError: if any placeholder fails to evaluate or format. It is
+			not caught by the run loop, so the simulation stops.
+	"""
+	output = []
+	try:
+		for literal, expression, spec, conversion in parse_template(step.print_):
+			output.append(literal)
+			if expression is None:
+				continue
+			neighbour_agents = neighbours_for(step.topology_name)
+			value = _safe_eval(
+				expression,
+				agent,
+				_neighbour_views(expression, neighbour_agents, step.topology_name, neighbours_for, sandbox),
+				make_neighbour_helpers(neighbour_agents),
+				sandbox=sandbox,
+				model_view=model_view,
+			)
+			if conversion:
+				value = repr(value) if conversion == 'r' else str(value)
+			output.append(format(value, spec))
+	except Exception as exc:  # e.g. KeyError for a misspelt attribute
+		message = f'print {step.print_!r} failed for agent {agent.agent_id}: {type(exc).__name__}: {exc}'
+		logger.error(message)
+		raise ValueError(message) from exc
+	logger.info(''.join(output))
+
+
 @lru_cache(maxsize=1024)
 def _uses_neighbours(expression: str) -> bool:
 	"""True if the expression calls a neighbour helper or reads `neighbours`.
@@ -387,5 +441,7 @@ def run_rule_steps(
 			else:
 				taken = _evaluate_condition(step.condition, agent, rng=rng, model_view=model_view)
 			stack.append(iter(step.then if taken else step.else_))
+		elif isinstance(step, PrintStep):
+			run_print_step(step, agent, neighbours_for, sandbox=sandbox, model_view=model_view)
 		else:
 			evaluate_step(step, agent, neighbours_for, sandbox=sandbox, rng=rng, model_view=model_view)

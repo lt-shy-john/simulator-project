@@ -105,7 +105,9 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 
 Please make sure to update tests as appropriate.
 
-I have used AI (e.g Claude) to help coding some of the complex parts of this project. Using AI is ok to me but it is recommended to test the updated code first. 
+## Use of AI
+
+I have used AI (e.g Claude) to help coding some of the complex parts of this project. Contributors are welcome to use AI too, but please review and test any AI-assisted code before submitting it. 
 
 ## License
 [MIT](https://choosealicense.com/licenses/mit/)

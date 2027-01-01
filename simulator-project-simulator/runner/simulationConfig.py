@@ -2,7 +2,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from agents.agents import AgentType
-from behaviour.expression_steps import AssignmentStep, ConditionalRule
+from behaviour.expression_steps import AssignmentStep, ConditionalRule, PrintStep
 from behaviour.expression_comprehensions import SandboxConfig
 from stopping.engine import StoppingConfig
 
@@ -89,7 +89,7 @@ class ExpressionBehaviourEntry(BaseModel):
 # No shared discriminator field (module vs expression are different key
 # names), so this relies on Pydantic v2's default "smart" union matching —
 # each entry has a distinct required field, so exactly one member validates.
-BehaviourEntry = Union[ModuleBehaviourEntry, ExpressionBehaviourEntry, AssignmentStep, ConditionalRule]
+BehaviourEntry = Union[ModuleBehaviourEntry, ExpressionBehaviourEntry, AssignmentStep, PrintStep, ConditionalRule]
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,86 @@
+{
+	    "N": 10, 
+	    "T": 3, 
+	    "seed": 1,
+	    "agent_types": [
+	        {
+	            "name": "agent",
+	            "count": n,
+	            "generation_mode": "heterogeneous",
+	            "attributes": [
+	                {
+	                    "name": "age",
+	                    "type": "int",
+	                    "population_method": "distribution",
+	                    "distribution": {"kind": "normal", "mean": 50.0, "stddev": 12.0}
+	                },
+	                {
+	                    "name": "energy",
+	                    "type": "float",
+	                    "population_method": "distribution",
+	                    "distribution": {"kind": "normal", "mean": 50.0, "stddev": 12.0}
+	                },
+	                {
+	                    "name": "gender",
+	                    "type": "categorical",
+	                    "population_method": "distribution",
+	                    "distribution": {
+	                        "kind": "categorical",
+	                        "weights": {"male": 0.55, "female": 0.45}
+	                    },
+	                },
+	                {
+	                    "name": "compartment",
+	                    "type": "categorical",
+	                    "population_method": "distribution",
+	                    "distribution": {
+	                        "kind": "categorical",
+	                        "weights": {"S": 0.7, "I": 0.3}
+	                    },
+	                },
+	            ],
+	        }
+	    ],
+	    "topologies": {"contact": {"mode": "all_pairs", "agent_types": ["agent"]}},
+	    "behaviours": {
+	        "agent": [{"field": "age", "expression": "state['age'] + 1"},
+	                  {
+	                      "condition": "state['compartment'] == 'I'",
+	                      "then": [
+	                          {"field": "energy",
+	                           "expression": "state['energy'] - 1"},
+	                           {
+	                             "condition": "random() < 0.5",
+	                             "then" : [
+	                               {
+	                                 "field": "compartment",
+	                                 "expression": "'S'",
+	                               }
+	                             ]
+	                           }
+	                      ],
+	                      "else": [
+	                          {
+	                              "condition": "random() < neighbor_count(filter_expr=\"state['compartment'] == 'I'\")/10",
+	                              "then": [
+        	                                {
+        	                                  "field": "compartment",
+        	                                  "expression": "'I'",
+        	                                  "topology_name": "contact",  
+        	                                }
+	                              ]
+	                          },
+	                      ],
+	                  },
+	                  {
+	                      "condition": "state['gender'] == 'male'",
+	                      "then": [
+	                          {"field": "energy",
+	                           "expression": "state['energy'] + 0.1 * len([n for n in neighbours if n['compartment'] == state['compartment']])"}
+	                      ]
+	                  },
+	                  ]
+	    },
+	    "scheduler": {"order": "all_at_once", "read_mode": "frozen"},
+	    "stopping": {"max_steps": t, "conditions": [], "combinator": "OR"}
+	}

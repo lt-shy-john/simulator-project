@@ -1,0 +1,37 @@
+{
+	    "N": 15,
+	    "T": 3,
+	    "seed": 1,
+	    "agent_types": [
+	        {
+	            "name": "agent",
+	            "count": n,
+	            "generation_mode": "heterogeneous",
+	            "attributes": [
+	                {
+	                    "name": "age",
+	                    "type": "int",
+	                    "population_method": "distribution",
+	                    "distribution": { "kind": "normal", "mean": 18, "stddev": 10 }
+	                },
+	                {
+	                    "name": "gender",
+	                    "type": "categorical",
+	                    "population_method": "distribution",
+	                    "distribution": {
+	                        "kind": "categorical",
+	                        "weights": {"male": 0.25, "female": 0.75}
+	                    },
+	                }
+	            ],
+	        }
+	    ],
+	    "topologies": {"contact": {"mode": "all_pairs", "agent_types": ["agent"]}},
+	    "behaviours": {
+	        "agent": [{"print": "{model.mean('age')}"},
+	                  {"print": "{model.count()}"},
+	                  {"field": "age", "expression": "state['age'] + 1"}]
+	    },
+	    "scheduler": {"order": "all_at_once", "read_mode": "frozen"},
+	    "stopping": {"max_steps": t, "conditions": [], "combinator": "OR"}
+	}

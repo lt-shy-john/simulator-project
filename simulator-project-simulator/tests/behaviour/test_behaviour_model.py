@@ -11,11 +11,14 @@ class ValidModule:
 	params = {}
 	rng = None
 
-	def count(self, filter_expr=None):
-		pass
+	def count(self, filter_expr: str | None = None, agent_type: str | None = None) -> int:
+		return 0
 
-	def mean(self, attr, filter_expr=None):
-		pass
+	def mean(self, attr: str, filter_expr: str | None = None, agent_type: str | None = None) -> float:
+		return 0.0
+
+	def sum(self, attr: str, filter_expr: str | None = None, agent_type: str | None = None) -> float:
+		return 0.0
 
 	def log_event(self, name, agent_id, data):
 		pass
